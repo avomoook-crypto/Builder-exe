@@ -44,7 +44,9 @@ jobs:
 
       - name: Build preprocessor CLI
         working-directory: preprocessor
-        run: ./gradlew :processor-cli:installDist
+        run: |
+          chmod +x gradlew
+          ./gradlew :processor-cli:installDist
 
       - name: Generate one PS3 texture bundle per chapter
         run: |
