@@ -10,7 +10,7 @@ jobs:
   textures:
     runs-on: ubuntu-22.04
     steps:
-      - name: Download private input files from the input-data release
+      - name: Download and extract chapter data files
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
@@ -27,46 +27,7 @@ jobs:
             fi
             curl -fL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$asset_url" -o "input/$asset"
             test -s "input/$asset"
-            member="$(unzip -Z1 "input/$asset" | grep -iE '(^|/)data\.win
-          done
-
-      - name: Check out pinned Butterscotch preprocessor
-        uses: actions/checkout@v4
-        with:
-          repository: ButterscotchRunner/ButterscotchPreprocessor
-          ref: 32664f834127c229d19411e6d3488220d8062b63
-          path: preprocessor
-
-      - name: Set up Java 21
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Build preprocessor CLI
-        working-directory: preprocessor
-        run: |
-          chmod +x gradlew
-          ./gradlew :processor-cli:installDist
-
-      - name: Generate one PS3 texture bundle per chapter
-        run: |
-          set -euo pipefail
-          CLI="preprocessor/processor-cli/build/install/processor-cli/bin/processor-cli"
-          mkdir -p output/chapter1_windows output/chapter2_windows
-          "$CLI" --target ps3 --output "$GITHUB_WORKSPACE/output/chapter1_windows" "$GITHUB_WORKSPACE/input/chapter1_data.win"
-          "$CLI" --target ps3 --output "$GITHUB_WORKSPACE/output/chapter2_windows" "$GITHUB_WORKSPACE/input/chapter2_data.win"
-          find output -maxdepth 3 -type f -printf '%p (%s bytes)\\n'
-          test -n "$(find output -type f -iname 'textures.bin' -print -quit)"
-
-      - name: Upload generated texture bundles
-        uses: actions/upload-artifact@v4
-        with:
-          name: Deltarune-PS3-TEXTURES-Chapters-1-2
-          path: output/
-          if-no-files-found: error
-          retention-days: 30
- | head -n 1 || true)"
+            member="$(unzip -Z1 "input/$asset" | awk 'tolower($0) ~ /(^|\/)data\.win$/ {print; exit}')"
             if [ -z "$member" ]; then
               echo "ZIP does not contain data.win: $asset"
               exit 1
@@ -101,7 +62,7 @@ jobs:
           mkdir -p output/chapter1_windows output/chapter2_windows
           "$CLI" --target ps3 --output "$GITHUB_WORKSPACE/output/chapter1_windows" "$GITHUB_WORKSPACE/input/chapter1_data.win"
           "$CLI" --target ps3 --output "$GITHUB_WORKSPACE/output/chapter2_windows" "$GITHUB_WORKSPACE/input/chapter2_data.win"
-          find output -maxdepth 3 -type f -printf '%p (%s bytes)\\n'
+          find output -maxdepth 3 -type f -printf '%p (%s bytes)\n'
           test -n "$(find output -type f -iname 'textures.bin' -print -quit)"
 
       - name: Upload generated texture bundles
