@@ -10,7 +10,7 @@ jobs:
   textures:
     runs-on: ubuntu-22.04
     steps:
-      - name: Download and extract chapter data files
+      - name: Download and extract Chapter 5 data file
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
@@ -18,23 +18,21 @@ jobs:
           set -euo pipefail
           mkdir -p input
           release_json="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPOSITORY/releases/tags/input-data")"
-          for chapter in 1 2 3 4 5; do
-            asset="chapter${chapter}_data.win.zip"
-            asset_url="$(printf '%s' "$release_json" | jq -r --arg name "$asset" '.assets[] | select(.name == $name) | .url' | head -n 1)"
-            if [ -z "$asset_url" ] || [ "$asset_url" = "null" ]; then
-              echo "Missing release asset: $asset"
-              exit 1
-            fi
-            curl -fL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$asset_url" -o "input/$asset"
-            test -s "input/$asset"
-            member="$(unzip -Z1 "input/$asset" | awk 'tolower($0) ~ /(^|\/)data\.win$/ {print; exit}')"
-            if [ -z "$member" ]; then
-              echo "ZIP does not contain data.win: $asset"
-              exit 1
-            fi
-            unzip -p "input/$asset" "$member" > "input/chapter${chapter}_data.win"
-            test -s "input/chapter${chapter}_data.win"
-          done
+          asset="chapter5_data.win.zip"
+          asset_url="$(printf '%s' "$release_json" | jq -r --arg name "$asset" '.assets[] | select(.name == $name) | .url' | head -n 1)"
+          if [ -z "$asset_url" ] || [ "$asset_url" = "null" ]; then
+            echo "Missing release asset: $asset"
+            exit 1
+          fi
+          curl -fL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$asset_url" -o "input/$asset"
+          test -s "input/$asset"
+          member="$(unzip -Z1 "input/$asset" | awk 'tolower($0) ~ /(^|\/)data\.win$/ {print; exit}')"
+          if [ -z "$member" ]; then
+            echo "ZIP does not contain data.win: $asset"
+            exit 1
+          fi
+          unzip -p "input/$asset" "$member" > "input/chapter5_data.win"
+          test -s "input/chapter5_data.win"
 
       - name: Check out pinned Butterscotch preprocessor
         uses: actions/checkout@v4
@@ -55,23 +53,19 @@ jobs:
           chmod +x gradlew
           ./gradlew :processor-cli:installDist
 
-      - name: Generate one PS3 texture bundle per chapter
+      - name: Generate Chapter 5 PS3 texture bundle
         run: |
           set -euo pipefail
           CLI="preprocessor/processor-cli/build/install/processor-cli/bin/processor-cli"
-          for chapter in 1 2 3 4 5; do
-            mkdir -p "output/chapter${chapter}_windows"
-            "$CLI" --target ps3 --output "$GITHUB_WORKSPACE/output/chapter${chapter}_windows" "$GITHUB_WORKSPACE/input/chapter${chapter}_data.win"
-          done
-          find output -maxdepth 3 -type f -printf '%p (%s bytes)\n'
-          for chapter in 1 2 3 4 5; do
-            test -n "$(find "output/chapter${chapter}_windows" -type f -iname 'textures.bin' -print -quit)"
-          done
+          mkdir -p "output/chapter5_windows"
+          "$CLI" --target ps3 --output "$GITHUB_WORKSPACE/output/chapter5_windows" "$GITHUB_WORKSPACE/input/chapter5_data.win"
+          find output -maxdepth 3 -type f -printf '%p (%s bytes)\\n'
+          test -n "$(find output/chapter5_windows -type f -iname 'textures.bin' -print -quit)"
 
-      - name: Upload generated texture bundles
+      - name: Upload Chapter 5 texture bundle
         uses: actions/upload-artifact@v4
         with:
-          name: Deltarune-PS3-TEXTURES-Chapters-1-5
-          path: output/
+          name: Deltarune-PS3-TEXTURES-Chapter-5
+          path: output/chapter5_windows/
           if-no-files-found: error
           retention-days: 30
